@@ -1,0 +1,225 @@
+.island-grid-container {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  /* Ocean gradient background that fills the entire viewport */
+  background: 
+    radial-gradient(ellipse 120% 100% at 50% 40%, #1e7a9c 0%, #14627f 35%, #0d4a63 70%, #062a3e 100%);
+  cursor: grab;
+}
+
+/* Ocean caustics animation - applied to SVG element */
+.ocean-caustics {
+  animation: causticsDrift 20s ease-in-out infinite;
+  opacity: 0.9;
+}
+
+@keyframes causticsDrift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  25% { transform: translate(15px, 10px) scale(1.02); }
+  50% { transform: translate(25px, -5px) scale(1); }
+  75% { transform: translate(10px, -15px) scale(0.98); }
+}
+
+.island-grid-container:active {
+  cursor: grabbing;
+}
+
+.island-grid {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6000px;
+  height: 6000px;
+  margin-left: -3000px;
+  margin-top: -3000px;
+  transform-origin: center center;
+}
+
+/* Rocky stone islands */
+.rocky-islands {
+  pointer-events: none;
+}
+
+.rocky-island {
+  /* Static - no animation for rocky islands */
+}
+
+/* Floating icebergs */
+.icebergs {
+  pointer-events: none;
+}
+
+.iceberg {
+  /* Very slow, gentle drift - barely perceptible */
+  animation: iceFloat 45s ease-in-out infinite;
+}
+
+.iceberg:nth-child(odd) {
+  animation-duration: 55s;
+  animation-delay: -15s;
+}
+
+.iceberg:nth-child(3n) {
+  animation-duration: 65s;
+  animation-delay: -25s;
+}
+
+@keyframes iceFloat {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(8px, -4px); }
+}
+
+/* Cliff layers */
+.cliff-layer {
+  transition: opacity 0.3s ease;
+}
+
+.cliff-base {
+  opacity: 1;
+}
+
+.cliff-mid {
+  opacity: 1;
+}
+
+.cliff-top {
+  opacity: 1;
+}
+
+/* Water foam animation */
+.water-foam {
+  animation: foamPulse 5s ease-in-out infinite;
+}
+
+.water-foam-inner {
+  animation: foamPulseInner 5s ease-in-out infinite;
+  animation-delay: -1s;
+}
+
+@keyframes foamPulse {
+  0%, 100% { opacity: 0.25; stroke-width: 10px; }
+  50% { opacity: 0.4; stroke-width: 16px; }
+}
+
+@keyframes foamPulseInner {
+  0%, 100% { opacity: 0.15; stroke-width: 4px; }
+  50% { opacity: 0.3; stroke-width: 8px; }
+}
+
+/* Cliff rocks */
+.cliff-rocks {
+  opacity: 0.9;
+}
+
+/* Snow edge styling */
+.snow-edge {
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));
+}
+
+.snow-edge-highlight {
+  opacity: 0.6;
+}
+
+/* Island snow surface */
+.island-background {
+  filter: drop-shadow(0 -1px 3px rgba(255,255,255,0.2));
+}
+
+.grid-lines {
+  pointer-events: none;
+}
+
+.grid-line {
+  stroke: var(--grid-line);
+  stroke-width: 1;
+}
+
+.placed-item {
+  transition: filter 0.15s ease;
+}
+
+.placed-item:hover {
+  filter: brightness(1.1);
+}
+
+.placed-item.selected {
+  filter: brightness(1.15);
+}
+
+.placed-item.dragging {
+  filter: brightness(0.8) saturate(0.7);
+}
+
+.ghost-item {
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.ghost-item.valid {
+  filter: drop-shadow(0 0 8px var(--success));
+}
+
+.ghost-item.invalid {
+  filter: drop-shadow(0 0 8px var(--danger)) saturate(0.5);
+}
+
+/* Zoom controls */
+.zoom-controls {
+  position: absolute;
+  bottom: 20px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-dark);
+  border: 1px solid var(--bg-light);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  color: var(--snow-mid);
+}
+
+.zoom-controls button {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 4px;
+  background: var(--bg-light);
+  color: var(--snow-white);
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease;
+}
+
+.zoom-controls button:hover {
+  background: var(--ice-blue);
+}
+
+.zoom-controls span {
+  min-width: 48px;
+  text-align: center;
+}
+
+/* Instructions */
+.grid-instructions {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg-dark);
+  border: 1px solid var(--bg-light);
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  color: var(--snow-shadow);
+  opacity: 0.8;
+  pointer-events: none;
+}
+
