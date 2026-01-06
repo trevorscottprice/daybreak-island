@@ -8,8 +8,8 @@ const TILE_SIZE = 64;
 
 export function IslandGrid({
   placedItems,
-  selectedItem,
-  setSelectedItem,
+  selectedItems,
+  setSelectedItems,
   canPlace,
   placeItem,
   removeItem,
@@ -88,27 +88,38 @@ export function IslandGrid({
       setPanStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
       e.preventDefault();
     } else if (e.button === 0 && !draggingAccessory) {
-      // Left click - check if clicking on a placed item for potential drag
-      const gridPos = screenToGrid(e.clientX, e.clientY);
-      if (gridPos) {
-        const item = getItemAt(gridPos.x, gridPos.y);
-        if (item) {
-          // Store the item and start position for potential drag
-          setDraggingPlacedItem(item);
-          setDragStartPos({ x: e.clientX, y: e.clientY });
-          setIsDraggingItem(false);
-          // Shift+click = duplicate mode
-          setIsDuplicating(e.shiftKey);
-          e.preventDefault();
-        } else {
-          // Clicking on empty space - set up for panning
-          setIsPanning(true);
-          setPanStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
-          e.preventDefault();
+      // Left click - check if clicking on a placed item's hit area first
+      const clickedElement = e.target;
+      const itemId = clickedElement.getAttribute?.('data-item-id');
+      
+      let item = null;
+      if (itemId) {
+        // Direct hit on item's hit area - find the item by ID
+        item = Object.values(placedItems).find(i => i.id === itemId);
+      } else {
+        // Fallback to coordinate-based detection
+        const gridPos = screenToGrid(e.clientX, e.clientY);
+        if (gridPos) {
+          item = getItemAt(gridPos.x, gridPos.y);
         }
       }
+      
+      if (item) {
+        // Store the item and start position for potential drag
+        setDraggingPlacedItem(item);
+        setDragStartPos({ x: e.clientX, y: e.clientY });
+        setIsDraggingItem(false);
+        // Shift+click = duplicate mode
+        setIsDuplicating(e.shiftKey);
+        e.preventDefault();
+      } else {
+        // Clicking on empty space - set up for panning
+        setIsPanning(true);
+        setPanStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
+        e.preventDefault();
+      }
     }
-  }, [pan, draggingAccessory, screenToGrid, getItemAt]);
+  }, [pan, draggingAccessory, screenToGrid, getItemAt, placedItems]);
   
   // Clamp pan values to keep the island visible
   const clampPan = useCallback((newPan) => {
@@ -181,8 +192,31 @@ export function IslandGrid({
           moveItem(draggingPlacedItem.id, adjustedX, adjustedY);
         }
       } else if (!isDraggingItem) {
-        // It was a click, not a drag - toggle selection
-        setSelectedItem(draggingPlacedItem.id === selectedItem ? null : draggingPlacedItem.id);
+        // It was a click, not a drag - handle selection
+        const itemId = draggingPlacedItem.id;
+        
+        if (e.shiftKey) {
+          // Shift+click: toggle item in selection (multi-select)
+          setSelectedItems(prev => {
+            const next = new Set(prev);
+            if (next.has(itemId)) {
+              next.delete(itemId);
+            } else {
+              next.add(itemId);
+            }
+            return next;
+          });
+        } else {
+          // Regular click: select only this item (clear others)
+          setSelectedItems(prev => {
+            // If this item is the only one selected, deselect it
+            if (prev.size === 1 && prev.has(itemId)) {
+              return new Set();
+            }
+            // Otherwise, select only this item
+            return new Set([itemId]);
+          });
+        }
       }
       
       setDraggingPlacedItem(null);
@@ -191,7 +225,7 @@ export function IslandGrid({
       setIsDuplicating(false);
       setGhostPosition(null);
     }
-  }, [draggingPlacedItem, isDraggingItem, isDuplicating, ghostPosition, moveItem, placeItem, selectedItem, setSelectedItem]);
+  }, [draggingPlacedItem, isDraggingItem, isDuplicating, ghostPosition, moveItem, placeItem, setSelectedItems]);
   
   // Handle click on grid (for empty space clicks and right-click removal)
   const handleGridClick = useCallback((e) => {
@@ -210,12 +244,12 @@ export function IslandGrid({
       return;
     }
     
-    // Left click on empty space - deselect
-    if (!item) {
-      setSelectedItem(null);
+    // Left click on empty space - deselect all (unless shift is held)
+    if (!item && !e.shiftKey) {
+      setSelectedItems(new Set());
     }
     // Note: Item selection is now handled in handleMouseUp for proper drag detection
-  }, [isPanning, screenToGrid, getItemAt, removeItem, setSelectedItem]);
+  }, [isPanning, screenToGrid, getItemAt, removeItem, setSelectedItems]);
   
   // Handle drop
   const handleDrop = useCallback((e) => {
@@ -330,7 +364,7 @@ export function IslandGrid({
       
       // Diamond grid cells are TILE_SIZE * sqrt(2) in size due to 45° rotation
       const size = item.size * TILE_SIZE * Math.SQRT2;
-      const isSelected = selectedItem === item.id;
+      const isSelected = selectedItems.has(item.id);
       // Only show as "being dragged" (faded) if moving, not duplicating
       const isBeingDragged = isDraggingItem && !isDuplicating && draggingPlacedItem?.id === item.id;
       
@@ -343,6 +377,13 @@ export function IslandGrid({
       const bottomCorner = gridToScreen(item.originX + item.size, item.originY + item.size);
       const leftCorner = gridToScreen(item.originX, item.originY + item.size);
       
+      // Create expanded hit area vertices (slightly larger than visual for easier clicking)
+      const hitPadding = Math.max(15, size * 0.15); // Minimum 15px padding for small items
+      const hitTop = { x: topCorner.x, y: topCorner.y - hitPadding };
+      const hitRight = { x: rightCorner.x + hitPadding, y: rightCorner.y };
+      const hitBottom = { x: bottomCorner.x, y: bottomCorner.y + hitPadding };
+      const hitLeft = { x: leftCorner.x - hitPadding, y: leftCorner.y };
+      
       items.push(
         <g
           key={item.id}
@@ -352,6 +393,14 @@ export function IslandGrid({
             opacity: isBeingDragged ? 0.4 : 1,
           }}
         >
+          {/* Diamond-shaped hit area matching the grid cell shape */}
+          <polygon
+            points={`${hitTop.x},${hitTop.y} ${hitRight.x},${hitRight.y} ${hitBottom.x},${hitBottom.y} ${hitLeft.x},${hitLeft.y}`}
+            fill="rgba(0,0,0,0.001)"
+            pointerEvents="all"
+            className="item-hit-area"
+            data-item-id={item.id}
+          />
           <g transform={`translate(${diamondCenter.x - size/2}, ${diamondCenter.y - size/2})`}>
             <SpriteComponent size={size} />
           </g>
@@ -862,7 +911,7 @@ export function IslandGrid({
       
       {/* Instructions */}
       <div className="grid-instructions">
-        <span>Scroll to zoom • Drag to pan • Drag items to move • Shift+drag to duplicate • Right-click to remove</span>
+        <span>Scroll to zoom • Drag to pan • Click to select • Shift+click for multi-select • Delete key to remove • Shift+drag to duplicate</span>
       </div>
     </div>
   );

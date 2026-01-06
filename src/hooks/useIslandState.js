@@ -1,7 +1,8 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 
 const GRID_SIZE = 62;
 const MAX_HISTORY = 100;
+const STORAGE_KEY = 'whiteout-island-state';
 
 // Create initial empty grid
 const createEmptyGrid = () => {
@@ -9,16 +10,47 @@ const createEmptyGrid = () => {
   return grid;
 };
 
+// Load state from localStorage
+const loadFromStorage = () => {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed && typeof parsed === 'object') {
+        return parsed;
+      }
+    }
+  } catch (e) {
+    console.warn('Failed to load island state from storage:', e);
+  }
+  return null;
+};
+
+// Save state to localStorage
+const saveToStorage = (state) => {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    console.warn('Failed to save island state to storage:', e);
+  }
+};
+
 export function useIslandState() {
-  // Current state of placed items: { "x,y": { id, accessoryId, size } }
-  const [placedItems, setPlacedItems] = useState(createEmptyGrid);
+  // Load initial state from localStorage or use empty grid
+  const initialState = loadFromStorage() || createEmptyGrid();
   
-  // History for undo/redo
-  const [history, setHistory] = useState([createEmptyGrid()]);
+  // Current state of placed items: { "x,y": { id, accessoryId, size } }
+  const [placedItems, setPlacedItems] = useState(initialState);
+  
+  // History for undo/redo - initialize with the loaded state
+  const [history, setHistory] = useState([initialState]);
   const [historyIndex, setHistoryIndex] = useState(0);
   
-  // Selected item for deletion
-  const [selectedItem, setSelectedItem] = useState(null);
+  // Track if this is initial mount to avoid double-saving
+  const isInitialMount = useRef(true);
+  
+  // Selected items for deletion (Set of item IDs)
+  const [selectedItems, setSelectedItems] = useState(new Set());
   
   // Push new state to history
   const pushHistory = useCallback((newState) => {
@@ -119,7 +151,32 @@ export function useIslandState() {
       pushHistory(newState);
       return newState;
     });
-    setSelectedItem(null);
+    // Remove from selection
+    setSelectedItems(prev => {
+      const next = new Set(prev);
+      next.delete(itemId);
+      return next;
+    });
+  }, [pushHistory]);
+  
+  // Remove multiple items at once (for deleting all selected)
+  const removeItems = useCallback((itemIds) => {
+    if (!itemIds || itemIds.size === 0) return;
+    
+    setPlacedItems(prev => {
+      const newState = { ...prev };
+      
+      // Find and remove all tiles belonging to these items
+      Object.keys(newState).forEach(key => {
+        if (itemIds.has(newState[key]?.id)) {
+          delete newState[key];
+        }
+      });
+      
+      pushHistory(newState);
+      return newState;
+    });
+    setSelectedItems(new Set());
   }, [pushHistory]);
   
   // Move an item to a new position
@@ -180,7 +237,7 @@ export function useIslandState() {
       const newIndex = historyIndex - 1;
       setHistoryIndex(newIndex);
       setPlacedItems(history[newIndex]);
-      setSelectedItem(null);
+      setSelectedItems(new Set());
     }
   }, [history, historyIndex]);
   
@@ -190,9 +247,28 @@ export function useIslandState() {
       const newIndex = historyIndex + 1;
       setHistoryIndex(newIndex);
       setPlacedItems(history[newIndex]);
-      setSelectedItem(null);
+      setSelectedItems(new Set());
     }
   }, [history, historyIndex]);
+  
+  // Clear all items from the island
+  const clearIsland = useCallback(() => {
+    const emptyState = createEmptyGrid();
+    setPlacedItems(emptyState);
+    setHistory([emptyState]);
+    setHistoryIndex(0);
+    setSelectedItems(new Set());
+    saveToStorage(emptyState);
+  }, []);
+  
+  // Save to localStorage whenever placedItems changes
+  useEffect(() => {
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      return;
+    }
+    saveToStorage(placedItems);
+  }, [placedItems]);
   
   // Keyboard shortcuts
   useEffect(() => {
@@ -204,31 +280,33 @@ export function useIslandState() {
         e.preventDefault();
         redo();
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (selectedItem) {
+        if (selectedItems.size > 0) {
           e.preventDefault();
-          removeItem(selectedItem);
+          removeItems(selectedItems);
         }
       } else if (e.key === 'Escape') {
-        setSelectedItem(null);
+        setSelectedItems(new Set());
       }
     };
     
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [undo, redo, selectedItem, removeItem]);
+  }, [undo, redo, selectedItems, removeItems]);
   
   return {
     placedItems,
-    selectedItem,
-    setSelectedItem,
+    selectedItems,
+    setSelectedItems,
     canPlace,
     hasTreeOfLife,
     placeItem,
     removeItem,
+    removeItems,
     moveItem,
     getItemAt,
     undo,
     redo,
+    clearIsland,
     canUndo: historyIndex > 0,
     canRedo: historyIndex < history.length - 1,
   };

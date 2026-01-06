@@ -34,6 +34,8 @@
   margin-left: -3000px;
   margin-top: -3000px;
   transform-origin: center center;
+  /* Let all mouse events pass through to the container div */
+  pointer-events: none;
 }
 
 /* Rocky stone islands */
@@ -135,20 +137,49 @@
   stroke-width: 1;
 }
 
+/* Re-enable pointer events on placed items for hover effects */
+.placed-items {
+  pointer-events: auto;
+}
+
 .placed-item {
   transition: filter 0.15s ease;
+  pointer-events: auto;
+  cursor: grab;
 }
 
 .placed-item:hover {
-  filter: brightness(1.1);
+  filter: brightness(1.1) drop-shadow(0 0 8px rgba(126, 200, 227, 0.5));
+}
+
+/* Make sprite content pass through pointer events to the hit area beneath */
+.placed-item svg {
+  pointer-events: none;
 }
 
 .placed-item.selected {
-  filter: brightness(1.15);
+  filter: brightness(1.15) drop-shadow(0 0 12px rgba(126, 200, 227, 0.8));
+}
+
+/* Animated selection border */
+.placed-item.selected polygon {
+  animation: selectionPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes selectionPulse {
+  0%, 100% { 
+    stroke-opacity: 1;
+    stroke-width: 3px;
+  }
+  50% { 
+    stroke-opacity: 0.6;
+    stroke-width: 4px;
+  }
 }
 
 .placed-item.dragging {
   filter: brightness(0.8) saturate(0.7);
+  cursor: grabbing;
 }
 
 .ghost-item {
@@ -222,4 +253,3 @@
   opacity: 0.8;
   pointer-events: none;
 }
-

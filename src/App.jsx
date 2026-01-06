@@ -9,8 +9,8 @@ function App() {
   
   const {
     placedItems,
-    selectedItem,
-    setSelectedItem,
+    selectedItems,
+    setSelectedItems,
     canPlace,
     hasTreeOfLife,
     placeItem,
@@ -19,6 +19,7 @@ function App() {
     getItemAt,
     undo,
     redo,
+    clearIsland,
     canUndo,
     canRedo,
   } = useIslandState();
@@ -41,11 +42,13 @@ function App() {
         canRedo={canRedo}
         onUndo={undo}
         onRedo={redo}
+        onClear={clearIsland}
+        hasItems={Object.keys(placedItems).length > 0}
       />
       <IslandGrid
         placedItems={placedItems}
-        selectedItem={selectedItem}
-        setSelectedItem={setSelectedItem}
+        selectedItems={selectedItems}
+        setSelectedItems={setSelectedItems}
         canPlace={canPlace}
         placeItem={placeItem}
         removeItem={removeItem}

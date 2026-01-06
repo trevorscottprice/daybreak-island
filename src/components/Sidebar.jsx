@@ -11,6 +11,8 @@ export function Sidebar({
   canRedo,
   onUndo,
   onRedo,
+  onClear,
+  hasItems,
 }) {
   const [expandedCategories, setExpandedCategories] = useState({
     decorations: true,
@@ -109,6 +111,18 @@ export function Sidebar({
           title="Redo (Ctrl+Y)"
         >
           ↷ Redo
+        </button>
+        <button 
+          className="action-btn action-btn-danger"
+          onClick={() => {
+            if (window.confirm('Are you sure you want to clear the entire island? This cannot be undone.')) {
+              onClear();
+            }
+          }}
+          disabled={!hasItems}
+          title="Clear all items"
+        >
+          ✕ Clear
         </button>
       </div>
       
